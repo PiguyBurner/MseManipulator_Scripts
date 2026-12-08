@@ -1,8 +1,12 @@
 import os
 import re
 import getopt, sys
+import csv
 
 import mseManipulator as m
+
+#### CHANGE ME #######
+SET_FILE_PREFIX = "SecretSanta_Dec26_"
 
 SANTA_ART_PHRASES = [
     ": Art by Santa\n",
@@ -26,7 +30,7 @@ SATAN_ART_PHRASES = [
 # isSatan: flag for whether or not this is being used as a Satan prepper
 # 
 # returns -- path to the new file
-def santaify(inputFilePath, designerName, recipientName, outputPath="./", outputName=None, deleteFolders=True, isSatan=False):
+def santaify(inputFilePath, designerName, recipientName, csv_path, outputPath="./", outputName=None, deleteFolders=True, isSatan=False):
     curCardName = "" # used for logging
 
     # handle file name name up front
@@ -98,8 +102,8 @@ def santaify(inputFilePath, designerName, recipientName, outputPath="./", output
 
 
 # Overload with just the inputted file path
-def _santaify(inputFilePath, outputPath="./", isSatan=False):
-    recipient, santa = identifyRecipientAndSanta(m.getFilename(inputFilePath))
+def _santaify(inputFilePath, csv_path, outputPath="./", isSatan=False):
+    recipient, santa = identifyRecipientAndSanta(m.getFilename(inputFilePath), csv_path)
     
     outputName = m.getFilename(inputFilePath).split(".")[0] + endTag(isSatan)
 
@@ -107,12 +111,12 @@ def _santaify(inputFilePath, outputPath="./", isSatan=False):
     if recipient == None or santa == None:
         print(f"Ignoring file at {inputFilePath}")
     else:
-        santaify(inputFilePath, santa, recipient, outputPath=outputPath, outputName=outputName, isSatan=isSatan)
+        santaify(inputFilePath, santa, recipient, csv_path, outputPath=outputPath, outputName=outputName, isSatan=isSatan)
 
 
 # Helper that runs santaify as Satan
-def satanify(inputFilePath, designerName, recipientName, outputPath="./", outputName=None, deleteFolders=True):
-    santaify(inputFilePath, designerName, recipientName, outputPath, outputName, deleteFolders, isSatan=True)
+def satanify(inputFilePath, designerName, recipientName, csv_path, outputPath="./", outputName=None, deleteFolders=True):
+    santaify(inputFilePath, designerName, recipientName, csv_path, outputPath, outputName, deleteFolders, isSatan=True)
 
 # Helper that grabs whether to do "_santa" or "_satan"
 def endTag(isSatan):
@@ -127,30 +131,72 @@ def endTag(isSatan):
 #
 # returns: santa, recipient.
 # error: if the file is named incorrectly, rather than stop the run, returns None
-def identifyRecipientAndSanta(filename):
-    #################################################################################
-    ################## for-<Recipient>-from-<Santa>-SSgift<whatever junk you want>.mse-set ##################
-    #################################################################################
-    if not re.search(r"^for-[^-]+-from-[^-]+-SSgift*.\.mse-set", filename): # the magic of regex
+def identifyRecipientAndSanta(filename, csv_path):
+    #####################################################################################################
+    ################## SecretSanta_Dec26_<Santa-name><whatever junk you want>.mse-set ###################
+    #####################################################################################################
+    filename_regex = r"^"+SET_FILE_PREFIX+r".*\.mse-set$"
+    if not re.search(filename_regex, filename): # the magic of regex
         print(f"{filename} not named in the correct format!")
-        print(f"expected format: for-<recipient>-from-<santa>-SSgift.mse-set")
-        return None, None
+        print(f"expected format: {SET_FILE_PREFIX}<Santa-name>.mse-set") # NOTE: tehcnically, anything after SANTANAME is acceptable
+        
+        # manual input
+        print("\n Input Santa name:")
+        santa = input()
 
-    spt = filename.split("-")
-    recipient = spt[1]
-    santa = spt[3]
+    spt = filename[len(SET_FILE_PREFIX):-len(".mse-set")] # cut out the prefix and end
+    santa = spt.split(" - ")[0] # cut off any junk that google drive adds to filenames
+
+    # TODO Find the recipient based on the santa
+    recipient = findRecipientFromSanta(santa, csv_path)
+
+    while recipient == None:
+        ctl = 0
+
+        while (ctl != "1" and ctl != "2"):
+            print("\nInput the number for the following:")
+            print("1. Manually input a Santa name, and try again to find the recipient for that name")
+            print("2. Manually input both the Santa and recipient")
+            ctl = input()
+
+        print("\n Input Santa name:")
+        santa = input()
+
+        if ctl == "1":
+            recipient = findRecipientFromSanta(santa, csv_path)
+
+        if ctl == "2":
+            print("\n Input Recipient name:")
+            recipient = input()
+
     return recipient, santa
+
+
+def findRecipientFromSanta(santa, csv_path):
+    # open csv
+    with open(csv_path, mode='r', newline='', encoding='utf-8') as file:
+        reader = csv.DictReader(file)
+        for row in reader:
+            rwSanta = row['Designer']
+
+            if rwSanta.lower() == santa.lower():
+               return row['Recipient'] 
+
+    # If not found, return None and print log
+    print(f"\n******{santa} is not a known Santa in the csv!******")
+    return None
 
 ### Main function for running the santa prepper
 def main():
     # variables for running
     isSatan = False
     pth = None
+    csv_pth = None
 
     # Arguments to run satan-ified version
     args = sys.argv[1:]
-    options = "hnp:"
-    long_options = ["help", "satan", "path="]
+    options = "hnp:c:"
+    long_options = ["help", "satan", "path=", "csv="]
 
     try:
         arguments, values = getopt.getopt(args, options, long_options)
@@ -163,12 +209,15 @@ def main():
                 print("-h --help: help options, aka what you are reading now")
                 print("-n --satan: run satan version instead")
                 print("-p --path: Path to the files to be santa-ed. If a path to a folder, runs on the entire folder. If a single file, runs on thatt file.")
+                print("-c --csv: Path to the CSV of santa/recipient pairs.")
                 print("\n")
                 return
             elif currentArg.lower() in ["-n", "--satan"]:
                 isSatan = True
             elif currentArg.lower() in ["-p", "--path"]:
                 pth = currentValue
+            elif currentArg.lower() in ["-c", "--csv"]:
+                csv_pth = currentValue
 
     except getopt.error as err:
         print(str(err))
@@ -184,6 +233,10 @@ def main():
         print("please specify a path with `-p <path>`")
         return
 
+    if csv_pth == None:
+        print("please specify  csv_path with `-c <path_to_csv_file>`")
+        return
+
     # if we were given a directory
     if os.path.isdir(pth):
         print(f"Processing contents of folder at {pth}!")
@@ -196,12 +249,12 @@ def main():
         newPth = os.path.join( "./", os.path.basename(pth) + endTag(isSatan))
         os.mkdir(newPth)
         for filename in os.listdir(pth):
-            _santaify(os.path.join(pth, filename), os.path.join(newPth, filename), isSatan=isSatan)
+            _santaify(os.path.join(pth, filename), csv_pth, newPth, isSatan=isSatan)
 
     # if we were given a single file
     else:
         print(f"Processing single file {pth}")
-        _santaify(pth, isSatan=isSatan)
+        _santaify(pth, csv_pth, isSatan=isSatan)
 
     print("Prepper completed!")
 
