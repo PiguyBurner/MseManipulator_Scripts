@@ -21,13 +21,23 @@ Flags:
 
 
 ### santaPrepper
+******NOTE: The top line of the Santa prepper is the expected setfile name start. Change it to match the event!!!!!!!!
 
-Prepares the files in the way of Santa
+Prepares the files in the way of Santa (or Satan). This is...
+
+1. Adding in "For Recipient" above artist credit
+2. Adding in the Santa with designer credit mechanics wrench
+3. Replacing artist credits of "for santa/satan" with the designer name
+4. removing card numbering. 
+5. SATAN box on the bottom right (satan-specific)
 
 Flags: 
 `-h` `--help`: help options, aka what you are reading now.
 `-n` `--satan`: run satan version instead. The main thing is just scanning for "art by Satan" and filling in the vorthos box.
 `-p <path>` `--path=<path>`: Path to either an individual set file or a folder containing sets that all need to be santa-ified. REQUIRED
+`-c <path>` `--csv=<path>`: Path to the CSV specifying Santa+Recipient pairs. To get the CSV downloaded, go to sheets and click file-->download-->csv. REQUIRED
+
+*** DO NOT PUT THE CSV IN THE INPUT FOLDER ***
 
 
 ## Functions of Note in the Code
